@@ -69,6 +69,23 @@ test("quotes keep empty lines and indentation", () => {
   eq(keepQuotes("plain\n\n\ntext"), "plain\n\n\ntext");
 });
 
+test("lines in code blocks that start with > are not quotes", () => {
+  const all = { indent: true, quotes: true, lists: true };
+  for (const src of [
+    "```python\n>>> print(1)\n1\n```",
+    "```\n>out.txt\n```",
+    "```\n> a\n>\n>\n> b\n```",
+    "~~~\n>   x\n~~~",
+    "> ```\n> >>> print(1)\n> ```",
+    "> [!example]\n> ```\n> > a\n> >\n> >\n> > b\n> ```",
+    "$$\n> x\n$$",
+  ])
+    eq(blockText(src, all), src);
+  // After the code block ends, quotes are handled again.
+  eq(keepQuotes("```\n> x\n```\n>   y"), `\`\`\`\n> x\n\`\`\`\n> ${nb(2)}y`);
+  eq(keepQuotes("> ```\n> >>> a\n> ```\n>\n>\n> b"), `> \`\`\`\n> >>> a\n> \`\`\`\n>\n>\n> ${spacer(1)}\n>\n> b`);
+});
+
 test("block text uses only the parts that are on", () => {
   const src = "  a\n> x\n>\n>\n> y";
   eq(blockText(src, { indent: false, quotes: false, lists: true }), src);

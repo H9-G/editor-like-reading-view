@@ -8,17 +8,37 @@ export interface TextOptions {
 }
 
 const QUOTE = /^ {0,3}>/;
+const FENCE = /^\s*(`{3,}|~{3,})/;
 
 /**
  * Quotes and callouts: the inside of each quote keeps its empty lines and indentation, as in the editor.
  * Quotes inside quotes are handled the same way.
+ * Lines inside code blocks and math blocks are shown as written, even when they start with ">".
  */
 export function keepQuotes(md: string, lists = true): string {
   const lines = md.split(/\r?\n/);
   const out: string[] = [];
+  let fence: string | null = null;
+  let math = false;
   let i = 0;
   while (i < lines.length) {
-    if (!QUOTE.test(lines[i])) {
+    const line = lines[i];
+    const t = line.trim();
+    if (fence !== null) {
+      const f = FENCE.exec(line);
+      if (f && f[1][0] === fence[0] && f[1].length >= fence.length && t === f[1]) fence = null;
+      out.push(lines[i++]);
+      continue;
+    }
+    if (math) {
+      if (t.endsWith("$$")) math = false;
+      out.push(lines[i++]);
+      continue;
+    }
+    if (!QUOTE.test(line)) {
+      const f = FENCE.exec(line);
+      if (f) fence = f[1];
+      else if (t.startsWith("$$") && !(t.length > 2 && t.endsWith("$$"))) math = true;
       out.push(lines[i++]);
       continue;
     }

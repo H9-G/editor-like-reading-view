@@ -1,6 +1,6 @@
 {
   "name": "editor-like-reading-view",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Obsidian plugin: show empty lines, indentation and spaces in reading view as in the editor.",
   "main": "main.js",
   "scripts": {
