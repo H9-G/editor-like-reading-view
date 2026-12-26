@@ -116,6 +116,16 @@ test("all languages have the same keys", () => {
   }
 });
 
+test("lines after one-line math and code, closing lines with text, and blocks in list items are kept", () => {
+  for (const s of ["$$x$$ text", "```a``` text", "$$\nx\n$$ text", "$$\nx\n$$ `$$` text", "%%\nx\n%% `%%`", "- ```\n  a\n  ```\n\nb"]) {
+    eq(keepIndent(`${s}\n  c`), `${s}\n&nbsp;&nbsp;c`);
+  }
+});
+
+test("quotes: code that starts in a list item is shown as written", () => {
+  for (const s of ["> - ```\n>   >>> print(1)\n>   ```", "```\n    ```\n>a\n```"]) eq(blockText(s, { indent: true, quotes: true, lists: true }), s);
+});
+
 test("language detection", () => {
   eq(["ja", "zh-TW", "zh", "en-US", "pt"].map(detectLanguage), ["ja", "zh-TW", "zh-CN", "en", "en"]);
   eq(tr("ja", "indent"), "インデント");

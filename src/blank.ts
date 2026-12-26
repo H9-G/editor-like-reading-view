@@ -4,6 +4,8 @@
  * Between list items (which have no gap of their own) and at the start of the note, every empty line counts.
  */
 
+import { Fence, closesComment, closesFence, closesMath, openFence, opensComment, opensMath } from "./blocks";
+
 export const BLANK_CLASS = "elrv-blank";
 export const GAP_CLASS = "elrv-gap";
 export const BLANK_BEFORE_CLASS = "elrv-blank-before";
@@ -14,10 +16,10 @@ const isBlank = (line: string) => line.trim() === "";
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
 const QUOTED_LIST_ITEM = /^(?:\s*>)*\s*(?:[-*+]|\d+[.)])\s/;
 const LIST_START = /^(\s*(?:(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?)?)/;
-const FENCE = /^\s*(`{3,}|~{3,})/;
-const KEEP_AT_START = /^(?:`{3}|~{3}|\$\$|[#>|<]|[-*_](?:\s*[-*_]){2,}\s*$)/;
+const KEEP_AT_START = /^(?:[#>|<]|[-*_](?:\s*[-*_]){2,}\s*$)/;
+/** Whether the text of a list item must stay at the start of its line: it starts a block or has a meaning there. */
+const staysAtStart = (text: string) => KEEP_AT_START.test(text) || openFence(text) !== null || opensMath(text) || /^\$\$(?:(?!\$\$).)*\$\$\s*$/.test(text);
 
-const countOf = (s: string, part: string) => s.split(part).length - 1;
 const unquote = (line: string) => line.replace(/^(?:\s*>)+/, "");
 
 const spacer = (extra: number) => `<div class="${BLANK_CLASS}">${"<br>".repeat(extra)}</div>`;
@@ -25,7 +27,7 @@ const spacer = (extra: number) => `<div class="${BLANK_CLASS}">${"<br>".repeat(e
 function withGap(line: string, lines: number): string | null {
   const start = LIST_START.exec(line)?.[1] ?? "";
   const rest = line.slice(start.length);
-  if (rest.trim() === "" || KEEP_AT_START.test(rest.trimStart())) return null;
+  if (rest.trim() === "" || staysAtStart(rest.trimStart())) return null;
   return `${start}<span class="${GAP_CLASS} ${GAP_CLASS}-${lines}"></span>${rest}`;
 }
 
@@ -36,7 +38,7 @@ function withGap(line: string, lines: number): string | null {
 export function keepBlankLines(md: string, lists = true): string {
   const lines = md.split(/\r?\n/);
   const out: string[] = [];
-  let fence: string | null = null;
+  let fence: Fence | null = null;
   let math = false;
   let comment = false;
   let blanks = 0;
@@ -68,23 +70,22 @@ export function keepBlankLines(md: string, lists = true): string {
     out.push(line);
     prev = line;
 
-    const t = line.trim();
-    const f = FENCE.exec(line);
     if (fence !== null) {
-      if (f && f[1][0] === fence[0] && f[1].length >= fence.length && t === f[1]) fence = null;
+      if (closesFence(line, fence)) fence = null;
       continue;
     }
     if (math) {
-      if (t.endsWith("$$")) math = false;
+      if (closesMath(line)) math = false;
       continue;
     }
     if (comment) {
-      if (countOf(line, "%%") % 2 === 1) comment = false;
+      if (closesComment(line)) comment = false;
       continue;
     }
-    if (f) fence = f[1];
-    else if (t.startsWith("$$") && !(t.length > 2 && t.endsWith("$$"))) math = true;
-    else if (countOf(line, "%%") % 2 === 1) comment = true;
+    fence = openFence(line);
+    if (fence) continue;
+    if (opensMath(line)) math = true;
+    else if (opensComment(line)) comment = true;
   }
   return out.join("\n");
 }
@@ -138,18 +139,14 @@ export function spaceBefore(text: string, lineStart: number, lineEnd = lineStart
 export function listItemGaps(text: string, lineStart: number, lineEnd: number): number[] {
   const lines = linesOf(text);
   const out: number[] = [];
-  let fence: string | null = null;
+  let fence: Fence | null = null;
   for (let i = lineStart; i <= lineEnd && i < lines.length; i++) {
     const line = unquote(lines[i]);
-    const f = FENCE.exec(line);
     if (fence !== null) {
-      if (f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = null;
+      if (closesFence(line, fence)) fence = null;
       continue;
     }
-    if (f) {
-      fence = f[1];
-      continue;
-    }
+    fence = openFence(line);
     if (!QUOTED_LIST_ITEM.test(lines[i])) continue;
     let n = 0;
     let j = i - 1;
